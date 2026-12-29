@@ -1,0 +1,10 @@
+.env
+.venv/
+node_modules/
+dist/
+staticfiles/
+frontend_static/
+db.sqlite3
+__pycache__/
+*.pyc
+reports/

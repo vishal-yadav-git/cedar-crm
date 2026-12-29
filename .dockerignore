@@ -1,0 +1,9 @@
+.git
+.env
+frontend/node_modules
+frontend/dist
+backend/db.sqlite3
+backend/staticfiles
+backend/frontend_static
+**/__pycache__
+**/*.pyc

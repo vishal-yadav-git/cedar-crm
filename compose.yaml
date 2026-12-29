@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cedar
+      POSTGRES_USER: cedar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U cedar -d cedar"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://cedar:${POSTGRES_PASSWORD}@db:5432/cedar
+      REDIS_URL: redis://redis:6379/0
+    command: ["sh","-c","python manage.py migrate && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --timeout 60"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+  reports:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://cedar:${POSTGRES_PASSWORD}@db:5432/cedar
+      REDIS_URL: redis://redis:6379/0
+    command: ["sh","-c","while true; do python manage.py daily_report && sleep 86400 || sleep 60; done"]
+    depends_on:
+      web: {condition: service_healthy}
+    volumes: [reports_data:/reports]
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  reports_data:
