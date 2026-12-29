@@ -1,0 +1,46 @@
+
+services:
+  - type: web
+    name: cedar-crm
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/
+    dockerCommand: >-
+      /bin/sh -c 'export DJANGO_ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME,localhost,127.0.0.1";
+      export DJANGO_CSRF_TRUSTED_ORIGINS="$RENDER_EXTERNAL_URL";
+      python manage.py migrate --noinput &&
+      python manage.py seed_demo &&
+      exec gunicorn config.wsgi:application
+      --bind 0.0.0.0:$PORT --workers 2'
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_HTTPS
+        value: "1"
+      - key: CRM_DEMO_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cedar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cedar-cache
+          property: connectionString
+
+  - type: keyvalue
+    name: cedar-cache
+    plan: free
+    region: singapore
+    ipAllowList: []
+
+databases:
+  - name: cedar-db
+    plan: free
+    region: singapore
+    ipAllowList: []
